@@ -1,0 +1,43 @@
+{
+  "geode": "v6.1.0",
+  "gd": { "win": "2.2091" },
+  "id": "orbro.ultimate-gd-toolkit",
+  "name": "ULTIMATE GD TOOLKIT",
+  "version": "v0.1.0",
+  "developer": "OrbRop",
+  "description": "A modular Geometry Dash toolkit with a central player utilities menu.",
+  "repository": "https://github.com/orbropreal-spec/Geomerty-Orb",
+  "tags": ["utility", "enhancement"],
+  "settings": {
+    "show-fps": {
+      "name": "FPS counter",
+      "description": "FPS overlay module planned for a future build.",
+      "type": "bool",
+      "default": true
+    },
+    "click-counter": {
+      "name": "Click counter",
+      "description": "Click statistics module planned for a future build.",
+      "type": "bool",
+      "default": true
+    },
+    "editor-tools": {
+      "name": "Editor utilities",
+      "description": "Editor utilities module planned for a future build.",
+      "type": "bool",
+      "default": true
+    },
+    "auto-decor": {
+      "name": "Auto Decor",
+      "description": "Automatic decoration engine planned for a future build.",
+      "type": "bool",
+      "default": false
+    },
+    "practice-tools": {
+      "name": "Practice Plus",
+      "description": "Practice analytics module planned for a future build.",
+      "type": "bool",
+      "default": true
+    }
+  }
+}
