@@ -1,0 +1,33 @@
+name: Build ULTIMATE GD TOOLKIT (.geode)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows x64 for Geometry Dash 2.2091
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build Geode mod
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          sdk: given
+          target: Win64
+          build-config: Release
+
+      - name: Upload compiled .geode
+        uses: actions/upload-artifact@v4
+        with:
+          name: ULTIMATE-GD-TOOLKIT-Windows-Geode-6.1.0
+          path: ${{ steps.build.outputs.build-output }}/*.geode
+          if-no-files-found: error
+          compression-level: 0
