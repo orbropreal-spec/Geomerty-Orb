@@ -27,7 +27,7 @@ protected:
             "# What's new\n\n"
             "- **Mod menu**: press Tab\n"
             "- FPS, CPS, attempts and precise percentage\n"
-            "- Practice noclip and visual tweaks\n"
+            "- Cheats with Safe Mode and visual tweaks\n"
             "- Editor object counter\n\n"
             "This is a fan mod, not an official RobTop update.",
             { 320.f, 170.f }
