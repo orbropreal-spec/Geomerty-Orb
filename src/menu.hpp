@@ -12,9 +12,10 @@ struct Feature {
 inline constexpr char const* COLUMNS[] = { "Игра", "Визуал", "Информация", "Редактор", "Эффекты" };
 
 inline constexpr Feature FEATURES[] = {
-    { 0, "noclip", "Noclip (практика)", false },
-    { 0, "inf-jump", "Бесконечный прыжок (практика)", false },
-    { 0, "hitboxes", "Хитбоксы (практика)", false },
+    { 0, "noclip", "Noclip", false },
+    { 0, "inf-jump", "Бесконечный прыжок", false },
+    { 0, "hitboxes", "Хитбоксы", false },
+    { 0, "safe-mode", "Safe Mode (не сохранять)", false },
     { 0, "confirm-exit", "Подтверждать выход", false },
     { 1, "no-shader", "Без шейдеров", false },
     { 1, "no-shake", "Без тряски экрана", false },
@@ -43,7 +44,7 @@ inline bool enabled(char const* key) {
     return false;
 }
 
-inline double practiceSpeed() {
+inline double gameSpeed() {
     return geode::Mod::get()->getSavedValue<double>("speed", 1.0);
 }
 

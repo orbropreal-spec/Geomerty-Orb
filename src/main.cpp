@@ -8,6 +8,8 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/CCScheduler.hpp>
+#include <Geode/modify/GJGameLevel.hpp>
+#include <Geode/modify/GameStatsManager.hpp>
 #include <chrono>
 #include <deque>
 #include "menu.hpp"
@@ -69,6 +71,28 @@ class $modify(ConceptMenuLayer, MenuLayer) {
 
 static std::deque<std::chrono::steady_clock::time_point> s_clicks;
 
+// Set once an attempt used a cheat (or Safe Mode). While set, nothing is saved.
+static bool s_blocked = false;
+
+static void updateBlocked() {
+    auto play = PlayLayer::get();
+    if (!play) return;
+    if (enabled("safe-mode") || (!play->m_isPracticeMode &&
+        (enabled("noclip") || enabled("inf-jump") || enabled("hitboxes") || gameSpeed() != 1.0))) {
+        s_blocked = true;
+    }
+}
+
+// The game saves no progress in test mode, so borrow it around saving code.
+template <class Fn>
+static void runWithoutSaving(PlayLayer* play, Fn&& fn) {
+    updateBlocked();
+    bool old = play->m_isTestMode;
+    if (s_blocked) play->m_isTestMode = true;
+    fn();
+    play->m_isTestMode = old;
+}
+
 class $modify(ConceptPlayLayer, PlayLayer) {
     struct Fields {
         CCLabelBMFont* m_hud = nullptr;
@@ -82,6 +106,7 @@ class $modify(ConceptPlayLayer, PlayLayer) {
 
     bool init(GJGameLevel* level, bool dontCreateObjects) {
         s_clicks.clear();
+        s_blocked = false;
         bool savedLdm = level->m_lowDetailModeToggled;
         if (enabled("ldm")) level->m_lowDetailModeToggled = true;
         if (!PlayLayer::init(level, dontCreateObjects)) {
@@ -106,21 +131,29 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         // do not keep our forced value on the level
         m_level->m_lowDetailModeToggled = m_fields->m_savedLdm;
         PlayLayer::onQuit();
+        s_blocked = false;
     }
 
     void resetLevel() {
+        // a platformer checkpoint keeps the progress, so it keeps the block too
+        bool fromStart = !m_checkpointArray || m_checkpointArray->count() == 0;
+        if (fromStart) s_blocked = false;
         PlayLayer::resetLevel();
         m_fields->m_attempts++;
     }
 
     void destroyPlayer(PlayerObject* player, GameObject* object) {
-        // practice only, so normal progress is never affected
-        if (m_isPracticeMode && object != m_anticheatSpike && enabled("noclip")) return;
-        PlayLayer::destroyPlayer(player, object);
+        updateBlocked();
+        if (object != m_anticheatSpike && enabled("noclip")) return;
+        runWithoutSaving(this, [&] { PlayLayer::destroyPlayer(player, object); });
+    }
+
+    void levelComplete() {
+        runWithoutSaving(this, [&] { PlayLayer::levelComplete(); });
     }
 
     void applyHitboxes() {
-        bool on = m_isPracticeMode && enabled("hitboxes");
+        bool on = enabled("hitboxes");
         if (on) {
             m_isDebugDrawEnabled = true;
             this->updateDebugDraw();
@@ -148,7 +181,7 @@ class $modify(ConceptPlayLayer, PlayLayer) {
     }
 
     void showNewBest(bool newReward, int orbs, int diamonds, bool demonKey, bool noRetry, bool noTitle) {
-        if (enabled("no-newbest")) return;
+        if (s_blocked || enabled("no-newbest")) return;
         PlayLayer::showNewBest(newReward, orbs, diamonds, demonKey, noRetry, noTitle);
     }
 
@@ -157,6 +190,7 @@ class $modify(ConceptPlayLayer, PlayLayer) {
 
         if (m_attemptLabel) m_attemptLabel->setVisible(!enabled("no-attempt"));
 
+        updateBlocked();
         this->applyHitboxes();
         this->applyTrail();
 
@@ -180,10 +214,12 @@ class $modify(ConceptPlayLayer, PlayLayer) {
             text += fmt::format("CPS: {}\n", s_clicks.size());
         if (enabled("attempts"))
             text += fmt::format("Session: {}\n", std::max(1, m_fields->m_attempts));
-        if (m_isPracticeMode && enabled("noclip"))
+        if (enabled("noclip"))
             text += "NOCLIP\n";
-        if (m_isPracticeMode && practiceSpeed() != 1.0)
-            text += fmt::format("Speed: {:.1f}x\n", practiceSpeed());
+        if (gameSpeed() != 1.0)
+            text += fmt::format("Speed: {:.1f}x\n", gameSpeed());
+        if (s_blocked)
+            text += "SAFE MODE\n";
         hud->setString(text.c_str());
 
         if (enabled("rainbow")) {
@@ -222,8 +258,8 @@ class $modify(ConceptShaders, GJBaseGameLayer) {
 class $modify(ConceptScheduler, CCScheduler) {
     void update(float dt) {
         auto play = PlayLayer::get();
-        if (play && play->m_isPracticeMode && !play->m_isPaused)
-            dt *= static_cast<float>(practiceSpeed());
+        if (play && !play->m_isPaused)
+            dt *= static_cast<float>(gameSpeed());
         CCScheduler::update(dt);
     }
 };
@@ -244,10 +280,10 @@ class $modify(ConceptEffects, GJBaseGameLayer) {
 
 class $modify(ConceptPlayer, PlayerObject) {
     bool pushButton(PlayerButton button) {
-        // practice only
         auto play = PlayLayer::get();
-        if (play && play->m_isPracticeMode && button == PlayerButton::Jump &&
+        if (play && button == PlayerButton::Jump &&
             (this == play->m_player1 || this == play->m_player2) && enabled("inf-jump")) {
+            updateBlocked();
             m_isOnGround = true;
         }
         return PlayerObject::pushButton(button);
@@ -290,6 +326,20 @@ class $modify(ConceptOptionsLayer, OptionsLayer) {
 
     void onModMenu(CCObject*) {
         toggleModMenu();
+    }
+};
+
+class $modify(ConceptLevel, GJGameLevel) {
+    void savePercentage(int percent, bool isPracticeMode, int clicks, int attempts, bool isChkValid) {
+        if (s_blocked) return;
+        GJGameLevel::savePercentage(percent, isPracticeMode, clicks, attempts, isChkValid);
+    }
+};
+
+class $modify(ConceptStats, GameStatsManager) {
+    void completedLevel(GJGameLevel* level) {
+        if (s_blocked) return;
+        GameStatsManager::completedLevel(level);
     }
 };
 

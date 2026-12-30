@@ -58,8 +58,8 @@ static void drawColumn(int column) {
     }
 
     if (column == 0) {
-        float speed = static_cast<float>(practiceSpeed());
-        ImGui::Text("Скорость в практике");
+        float speed = static_cast<float>(gameSpeed());
+        ImGui::Text("Скорость игры");
         ImGui::SetNextItemWidth(200.f);
         if (ImGui::SliderFloat("##speed", &speed, .1f, 6.f, "%.1fx"))
             Mod::get()->setSavedValue<double>("speed", speed);
