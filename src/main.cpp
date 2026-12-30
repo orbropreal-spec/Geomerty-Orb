@@ -3,6 +3,13 @@
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/EditorUI.hpp>
+#include <Geode/modify/OptionsLayer.hpp>
+#include <Geode/modify/PauseLayer.hpp>
+#include <Geode/modify/PlayerObject.hpp>
+#include <Geode/modify/GJBaseGameLayer.hpp>
+#include <chrono>
+#include <deque>
+#include "menu.hpp"
 
 using namespace geode::prelude;
 
@@ -15,10 +22,10 @@ protected:
 
         auto text = MDTextArea::create(
             "# What's new\n\n"
-            "- **Precise percentage** while playing\n"
-            "- **Editor counter**: objects and selection\n"
-            "- New **2.3** button in the main menu\n\n"
-            "Toggle features in the mod settings.\n\n"
+            "- **Mod menu** in the game settings and pause menu\n"
+            "- FPS, CPS, attempts and precise percentage\n"
+            "- Practice noclip and visual tweaks\n"
+            "- Editor object counter\n\n"
             "This is a fan mod, not an official RobTop update.",
             { 320.f, 170.f }
         );
@@ -59,34 +66,146 @@ class $modify(ConceptMenuLayer, MenuLayer) {
     }
 };
 
+static std::deque<std::chrono::steady_clock::time_point> s_clicks;
+
 class $modify(ConceptPlayLayer, PlayLayer) {
     struct Fields {
-        CCLabelBMFont* m_percent = nullptr;
+        CCLabelBMFont* m_hud = nullptr;
+        int m_attempts = 0;
+        float m_frame = 0.f;
+        float m_time = 0.f;
     };
 
     bool init(GJGameLevel* level, bool dontCreateObjects) {
+        s_clicks.clear();
         if (!PlayLayer::init(level, dontCreateObjects)) return false;
 
-        if (!Mod::get()->getSettingValue<bool>("precise-percent") || level->isPlatformer())
-            return true;
-
         auto size = CCDirector::get()->getWinSize();
-        auto label = CCLabelBMFont::create("0.00%", "bigFont.fnt");
-        label->setScale(.35f);
-        label->setOpacity(180);
-        label->setAnchorPoint({ 0.f, 1.f });
-        label->setPosition({ 6.f, size.height - 6.f });
-        label->setID("precise-percent"_spr);
-        this->addChild(label, 1000);
-        m_fields->m_percent = label;
+        auto hud = CCLabelBMFont::create("", "bigFont.fnt");
+        hud->setScale(.3f);
+        hud->setOpacity(180);
+        hud->setAnchorPoint({ 0.f, 1.f });
+        hud->setPosition({ 6.f, size.height - 6.f });
+        hud->setID("hud"_spr);
+        this->addChild(hud, 1000);
+        m_fields->m_hud = hud;
         return true;
+    }
+
+    void resetLevel() {
+        PlayLayer::resetLevel();
+        m_fields->m_attempts++;
+    }
+
+    void destroyPlayer(PlayerObject* player, GameObject* object) {
+        // practice only, so normal progress is never affected
+        if (m_isPracticeMode && object != m_anticheatSpike && enabled("noclip")) return;
+        PlayLayer::destroyPlayer(player, object);
     }
 
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
-        if (auto label = m_fields->m_percent) {
-            label->setString(fmt::format("{:.2f}%", this->getCurrentPercent()).c_str());
+
+        if (m_attemptLabel) m_attemptLabel->setVisible(!enabled("no-attempt"));
+
+        auto hud = m_fields->m_hud;
+        if (!hud) return;
+
+        float real = CCDirector::get()->getDeltaTime();
+        m_fields->m_time += real;
+        m_fields->m_frame = m_fields->m_frame == 0.f ? real : m_fields->m_frame * .95f + real * .05f;
+
+        auto now = std::chrono::steady_clock::now();
+        while (!s_clicks.empty() && now - s_clicks.front() > std::chrono::seconds(1))
+            s_clicks.pop_front();
+
+        std::string text;
+        if (enabled("percent") && !m_level->isPlatformer())
+            text += fmt::format("{:.2f}%\n", this->getCurrentPercent());
+        if (enabled("fps") && m_fields->m_frame > 0.f)
+            text += fmt::format("FPS: {:.0f}\n", 1.f / m_fields->m_frame);
+        if (enabled("cps"))
+            text += fmt::format("CPS: {}\n", s_clicks.size());
+        if (enabled("attempts"))
+            text += fmt::format("Session: {}\n", std::max(1, m_fields->m_attempts));
+        if (m_isPracticeMode && enabled("noclip"))
+            text += "NOCLIP\n";
+        hud->setString(text.c_str());
+
+        if (enabled("rainbow")) {
+            float t = m_fields->m_time * 2.f;
+            auto wave = [t](float shift) {
+                return static_cast<GLubyte>(127.5f + 127.5f * std::sin(t + shift));
+            };
+            hud->setColor({ wave(0.f), wave(2.094f), wave(4.188f) });
         }
+        else {
+            hud->setColor({ 255, 255, 255 });
+        }
+    }
+};
+
+class $modify(ConceptBaseLayer, GJBaseGameLayer) {
+    void handleButton(bool down, int button, bool isPlayer1) {
+        GJBaseGameLayer::handleButton(down, button, isPlayer1);
+        if (down && button == 1 && PlayLayer::get())
+            s_clicks.push_back(std::chrono::steady_clock::now());
+    }
+
+    void shakeCamera(float duration, float strength, float interval) {
+        if (enabled("no-shake")) return;
+        GJBaseGameLayer::shakeCamera(duration, strength, interval);
+    }
+};
+
+class $modify(ConceptPlayer, PlayerObject) {
+    void playDeathEffect() {
+        if (enabled("no-death")) return;
+        PlayerObject::playDeathEffect();
+    }
+};
+
+class $modify(ConceptOptionsLayer, OptionsLayer) {
+    void customSetup() {
+        OptionsLayer::customSetup();
+
+        auto menu = CCMenu::create();
+        menu->setPosition({ 0.f, 0.f });
+        menu->setID("mod-menu"_spr);
+
+        auto button = CCMenuItemSpriteExtra::create(
+            ButtonSprite::create("Mod Menu"), this, menu_selector(ConceptOptionsLayer::onModMenu)
+        );
+        button->setScale(.7f);
+        button->m_baseScale = .7f;
+        button->setPosition({ 60.f, 30.f });
+        menu->addChild(button);
+        m_mainLayer->addChild(menu, 10);
+        handleTouchPriority(this);
+    }
+
+    void onModMenu(CCObject*) {
+        ModMenuPopup::create()->show();
+    }
+};
+
+class $modify(ConceptPauseLayer, PauseLayer) {
+    void customSetup() {
+        PauseLayer::customSetup();
+
+        auto menu = this->getChildByID("right-button-menu");
+        if (!menu) return;
+
+        auto button = CCMenuItemSpriteExtra::create(
+            ButtonSprite::create("2.3"), this, menu_selector(ConceptPauseLayer::onModMenu)
+        );
+        button->setID("mod-menu-button"_spr);
+        menu->addChild(button);
+        menu->updateLayout();
+    }
+
+    void onModMenu(CCObject*) {
+        ModMenuPopup::create()->show();
     }
 };
 
@@ -97,8 +216,6 @@ class $modify(ConceptEditorUI, EditorUI) {
 
     bool init(LevelEditorLayer* editor) {
         if (!EditorUI::init(editor)) return false;
-
-        if (!Mod::get()->getSettingValue<bool>("editor-counter")) return true;
 
         auto size = CCDirector::get()->getWinSize();
         auto label = CCLabelBMFont::create("", "chatFont.fnt");
@@ -113,6 +230,7 @@ class $modify(ConceptEditorUI, EditorUI) {
 
     void updateCounter(float) {
         if (auto label = m_fields->m_counter) {
+            label->setVisible(enabled("counter"));
             label->setString(fmt::format(
                 "Objects: {}  Selected: {}",
                 m_editorLayer->m_objects->count(),
