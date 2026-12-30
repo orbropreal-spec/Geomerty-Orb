@@ -1,17 +1,22 @@
 #include <Geode/Geode.hpp>
 #include <Geode/loader/SettingV3.hpp>
 #include <imgui-cocos.hpp>
+#include <algorithm>
 #include <filesystem>
 #include <string>
 #include "menu.hpp"
 
 using namespace geode::prelude;
 
+static bool s_open = false;
+static float s_anim = 0.f;
+
 void toggleModMenu() {
     auto& gui = ImGuiCocos::get();
-    gui.toggle();
+    s_open = !s_open;
 
-    if (gui.isVisible()) {
+    if (s_open) {
+        gui.setVisible(true);
         PlatformToolbox::showCursor();
         return;
     }
@@ -43,12 +48,27 @@ static void setupStyle() {
 }
 
 static void drawColumn(int column) {
-    int perRow = std::max(1, static_cast<int>(ImGui::GetIO().DisplaySize.x / 250.f));
+    static ImVec2 positions[std::size(COLUMNS)];
+    static bool placed[std::size(COLUMNS)] = {};
+    if (!placed[column]) {
+        int perRow = std::max(1, static_cast<int>(ImGui::GetIO().DisplaySize.x / 250.f));
+        positions[column] = { 10.f + (column % perRow) * 250.f, 10.f + (column / perRow) * 360.f };
+        placed[column] = true;
+    }
+
+    // each window starts a bit later than the previous one
+    float t = std::clamp(s_anim * 1.6f - column * .1f, 0.f, 1.f);
+    float ease = 1.f - (1.f - t) * (1.f - t) * (1.f - t);
+    bool moving = s_anim < 1.f;
+
     ImGui::SetNextWindowPos(
-        { 10.f + (column % perRow) * 250.f, 10.f + (column / perRow) * 290.f }, ImGuiCond_FirstUseEver
+        { positions[column].x, positions[column].y - (1.f - ease) * 60.f },
+        moving ? ImGuiCond_Always : ImGuiCond_FirstUseEver
     );
     ImGui::SetNextWindowSize({ 240.f, 0.f }, ImGuiCond_FirstUseEver);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ease);
     ImGui::Begin(COLUMNS[column], nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+    if (!moving) positions[column] = ImGui::GetWindowPos();
 
     for (auto const& f : FEATURES) {
         if (f.column != column) continue;
@@ -66,11 +86,34 @@ static void drawColumn(int column) {
         if (ImGui::Button("Сбросить скорость"))
             Mod::get()->setSavedValue<double>("speed", 1.0);
     }
+    if (column == 2) {
+        float size = static_cast<float>(hudValue("hud-size", .3));
+        ImGui::SetNextItemWidth(130.f);
+        if (ImGui::SliderFloat("Размер", &size, .15f, .8f, "%.2f"))
+            Mod::get()->setSavedValue<double>("hud-size", size);
+
+        float alpha = static_cast<float>(hudValue("hud-alpha", .7));
+        ImGui::SetNextItemWidth(130.f);
+        if (ImGui::SliderFloat("Яркость", &alpha, .1f, 1.f, "%.2f"))
+            Mod::get()->setSavedValue<double>("hud-alpha", alpha);
+
+        int corner = static_cast<int>(hudValue("hud-corner", 0));
+        ImGui::SetNextItemWidth(130.f);
+        if (ImGui::Combo("Угол", &corner, "Сверху слева\0Сверху справа\0Снизу слева\0Снизу справа\0"))
+            Mod::get()->setSavedValue<double>("hud-corner", corner);
+    }
     ImGui::End();
+    ImGui::PopStyleVar();
 }
 
 $on_mod(Loaded) {
     ImGuiCocos::get().setup(setupStyle).draw([] {
+        float step = ImGui::GetIO().DeltaTime * 4.f;
+        s_anim = std::clamp(s_anim + (s_open ? step : -step), 0.f, 1.f);
+        if (!s_open && s_anim == 0.f) {
+            ImGuiCocos::get().setVisible(false);
+            return;
+        }
         for (int i = 0; i < static_cast<int>(std::size(COLUMNS)); i++)
             drawColumn(i);
     });

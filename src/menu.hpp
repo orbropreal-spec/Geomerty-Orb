@@ -9,7 +9,7 @@ struct Feature {
     bool def;
 };
 
-inline constexpr char const* COLUMNS[] = { "Игра", "Визуал", "Информация", "Редактор", "Эффекты" };
+inline constexpr char const* COLUMNS[] = { "Игра", "Визуал", "Информация", "Редактор", "Эффекты", "Интерфейс" };
 
 inline constexpr Feature FEATURES[] = {
     { 0, "noclip", "Noclip", false },
@@ -34,6 +34,18 @@ inline constexpr Feature FEATURES[] = {
     { 4, "no-spider", "Без эффекта паука", false },
     { 4, "no-lightning", "Без молний", false },
     { 4, "no-newbest", "Без окна New Best", false },
+    { 2, "timer", "Время попытки", false },
+    { 2, "session-time", "Время на уровне", false },
+    { 2, "clock", "Часы", false },
+    { 2, "jumps", "Прыжки", false },
+    { 2, "best", "Лучший процент", false },
+    { 2, "level-name", "Название уровня", false },
+    { 4, "no-orb-circle", "Без кругов у орбов", false },
+    { 4, "no-player-circle", "Без кругов у игрока", false },
+    { 4, "no-bump", "Без эффекта батутов", false },
+    { 5, "no-pause-btn", "Скрыть кнопку паузы", false },
+    { 5, "no-progress-bar", "Скрыть полосу прогресса", false },
+    { 5, "no-game-percent", "Скрыть проценты игры", false },
 };
 
 inline bool enabled(char const* key) {
@@ -46,6 +58,10 @@ inline bool enabled(char const* key) {
 
 inline double gameSpeed() {
     return geode::Mod::get()->getSavedValue<double>("speed", 1.0);
+}
+
+inline double hudValue(char const* key, double def) {
+    return geode::Mod::get()->getSavedValue<double>(key, def);
 }
 
 void toggleModMenu();

@@ -11,6 +11,8 @@
 #include <Geode/modify/GJGameLevel.hpp>
 #include <Geode/modify/GameStatsManager.hpp>
 #include <chrono>
+#include <ctime>
+#include <Geode/modify/RingObject.hpp>
 #include <deque>
 #include "menu.hpp"
 
@@ -102,6 +104,10 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         bool m_savedLdm = false;
         bool m_hitboxes = false;
         bool m_trailHidden = false;
+        float m_attemptTime = 0.f;
+        bool m_pauseHidden = false;
+        bool m_barHidden = false;
+        bool m_percentHidden = false;
     };
 
     bool init(GJGameLevel* level, bool dontCreateObjects) {
@@ -139,6 +145,7 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         bool fromStart = !m_checkpointArray || m_checkpointArray->count() == 0;
         if (fromStart) s_blocked = false;
         PlayLayer::resetLevel();
+        m_fields->m_attemptTime = 0.f;
         m_fields->m_attempts++;
     }
 
@@ -169,6 +176,25 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         m_fields->m_hitboxes = on;
     }
 
+    void hideNode(CCNode* node, bool hide, bool& hidden) {
+        if (!node) return;
+        if (hide && node->isVisible()) {
+            node->setVisible(false);
+            hidden = true;
+        }
+        else if (!hide && hidden) {
+            node->setVisible(true);
+            hidden = false;
+        }
+    }
+
+    void applyInterface() {
+        if (m_uiLayer)
+            this->hideNode(m_uiLayer->m_pauseBtn, enabled("no-pause-btn"), m_fields->m_pauseHidden);
+        this->hideNode(m_progressBar, enabled("no-progress-bar"), m_fields->m_barHidden);
+        this->hideNode(m_percentageLabel, enabled("no-game-percent"), m_fields->m_percentHidden);
+    }
+
     void applyTrail() {
         bool hide = enabled("no-trail");
         if (!hide && !m_fields->m_trailHidden) return;
@@ -193,6 +219,7 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         updateBlocked();
         this->applyHitboxes();
         this->applyTrail();
+        this->applyInterface();
 
         auto hud = m_fields->m_hud;
         if (!hud) return;
@@ -205,7 +232,28 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         while (!s_clicks.empty() && now - s_clicks.front() > std::chrono::seconds(1))
             s_clicks.pop_front();
 
+        if (!m_isPaused) m_fields->m_attemptTime += real;
+        auto clockText = [](float seconds) {
+            int total = static_cast<int>(seconds);
+            return fmt::format("{}:{:02}", total / 60, total % 60);
+        };
+
         std::string text;
+        if (enabled("level-name"))
+            text += fmt::format("{}\n", std::string(m_level->m_levelName));
+        if (enabled("timer"))
+            text += fmt::format("Attempt: {}\n", clockText(m_fields->m_attemptTime));
+        if (enabled("session-time"))
+            text += fmt::format("Level: {}\n", clockText(m_fields->m_time));
+        if (enabled("clock")) {
+            std::time_t stamp = std::time(nullptr);
+            if (auto tm = std::localtime(&stamp))
+                text += fmt::format("{:02}:{:02}\n", tm->tm_hour, tm->tm_min);
+        }
+        if (enabled("jumps"))
+            text += fmt::format("Jumps: {}\n", m_jumps);
+        if (enabled("best") && !m_level->isPlatformer())
+            text += fmt::format("Best: {}%\n", m_level->m_normalPercent.value());
         if (enabled("percent") && !m_level->isPlatformer())
             text += fmt::format("{:.2f}%\n", this->getCurrentPercent());
         if (enabled("fps") && m_fields->m_frame > 0.f)
@@ -221,6 +269,16 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         if (s_blocked)
             text += "SAFE MODE\n";
         hud->setString(text.c_str());
+
+        int corner = static_cast<int>(hudValue("hud-corner", 0));
+        bool right = corner % 2 == 1;
+        bool bottom = corner >= 2;
+        auto win = CCDirector::get()->getWinSize();
+        hud->setScale(static_cast<float>(hudValue("hud-size", .3)));
+        hud->setOpacity(static_cast<GLubyte>(255.0 * hudValue("hud-alpha", .7)));
+        hud->setAlignment(right ? kCCTextAlignmentRight : kCCTextAlignmentLeft);
+        hud->setAnchorPoint({ right ? 1.f : 0.f, bottom ? 0.f : 1.f });
+        hud->setPosition({ right ? win.width - 6.f : 6.f, bottom ? 6.f : win.height - 6.f });
 
         if (enabled("rainbow")) {
             float t = m_fields->m_time * 2.f;
@@ -278,7 +336,39 @@ class $modify(ConceptEffects, GJBaseGameLayer) {
     }
 };
 
+class $modify(ConceptRing, RingObject) {
+    void spawnCircle() {
+        if (enabled("no-orb-circle")) return;
+        RingObject::spawnCircle();
+    }
+};
+
 class $modify(ConceptPlayer, PlayerObject) {
+    void spawnCircle() {
+        if (enabled("no-player-circle")) return;
+        PlayerObject::spawnCircle();
+    }
+
+    void spawnDualCircle() {
+        if (enabled("no-player-circle")) return;
+        PlayerObject::spawnDualCircle();
+    }
+
+    void spawnPortalCircle(ccColor3B color, float startRadius) {
+        if (enabled("no-player-circle")) return;
+        PlayerObject::spawnPortalCircle(color, startRadius);
+    }
+
+    void spawnScaleCircle() {
+        if (enabled("no-player-circle")) return;
+        PlayerObject::spawnScaleCircle();
+    }
+
+    void playBumpEffect(int objectType, GameObject* object) {
+        if (enabled("no-bump")) return;
+        PlayerObject::playBumpEffect(objectType, object);
+    }
+
     bool pushButton(PlayerButton button) {
         auto play = PlayLayer::get();
         if (play && button == PlayerButton::Jump &&
