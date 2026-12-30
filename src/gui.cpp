@@ -22,12 +22,8 @@ void toggleModMenu() {
 }
 
 static void setupStyle() {
-    static std::string ini = [] {
-        auto u8 = (Mod::get()->getSaveDir() / "windows.ini").u8string();
-        return std::string(u8.begin(), u8.end());
-    }();
     auto& io = ImGui::GetIO();
-    io.IniFilename = ini.c_str();
+    io.IniFilename = nullptr;
 
     // the default ImGui font has no Cyrillic
     std::error_code ec;
