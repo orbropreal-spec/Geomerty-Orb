@@ -7,6 +7,7 @@
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/CCScheduler.hpp>
 #include <chrono>
 #include <deque>
 #include "menu.hpp"
@@ -22,7 +23,7 @@ protected:
 
         auto text = MDTextArea::create(
             "# What's new\n\n"
-            "- **Mod menu** in the game settings and pause menu\n"
+            "- **Mod menu**: press Tab\n"
             "- FPS, CPS, attempts and precise percentage\n"
             "- Practice noclip and visual tweaks\n"
             "- Editor object counter\n\n"
@@ -74,11 +75,18 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         int m_attempts = 0;
         float m_frame = 0.f;
         float m_time = 0.f;
+        bool m_savedLdm = false;
     };
 
     bool init(GJGameLevel* level, bool dontCreateObjects) {
         s_clicks.clear();
-        if (!PlayLayer::init(level, dontCreateObjects)) return false;
+        bool savedLdm = level->m_lowDetailModeToggled;
+        if (enabled("ldm")) level->m_lowDetailModeToggled = true;
+        if (!PlayLayer::init(level, dontCreateObjects)) {
+            level->m_lowDetailModeToggled = savedLdm;
+            return false;
+        }
+        m_fields->m_savedLdm = savedLdm;
 
         auto size = CCDirector::get()->getWinSize();
         auto hud = CCLabelBMFont::create("", "bigFont.fnt");
@@ -90,6 +98,12 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         this->addChild(hud, 1000);
         m_fields->m_hud = hud;
         return true;
+    }
+
+    void onQuit() {
+        // do not keep our forced value on the level
+        m_level->m_lowDetailModeToggled = m_fields->m_savedLdm;
+        PlayLayer::onQuit();
     }
 
     void resetLevel() {
@@ -130,6 +144,8 @@ class $modify(ConceptPlayLayer, PlayLayer) {
             text += fmt::format("Session: {}\n", std::max(1, m_fields->m_attempts));
         if (m_isPracticeMode && enabled("noclip"))
             text += "NOCLIP\n";
+        if (m_isPracticeMode && practiceSpeed() != 1.0)
+            text += fmt::format("Speed: {:.1f}x\n", practiceSpeed());
         hud->setString(text.c_str());
 
         if (enabled("rainbow")) {
@@ -155,6 +171,22 @@ class $modify(ConceptBaseLayer, GJBaseGameLayer) {
     void shakeCamera(float duration, float strength, float interval) {
         if (enabled("no-shake")) return;
         GJBaseGameLayer::shakeCamera(duration, strength, interval);
+    }
+};
+
+class $modify(ConceptShaders, GJBaseGameLayer) {
+    void triggerShaderCommand(ShaderGameObject* object) {
+        if (enabled("no-shader") && PlayLayer::get()) return;
+        GJBaseGameLayer::triggerShaderCommand(object);
+    }
+};
+
+class $modify(ConceptScheduler, CCScheduler) {
+    void update(float dt) {
+        auto play = PlayLayer::get();
+        if (play && play->m_isPracticeMode && !play->m_isPaused)
+            dt *= static_cast<float>(practiceSpeed());
+        CCScheduler::update(dt);
     }
 };
 
@@ -185,7 +217,7 @@ class $modify(ConceptOptionsLayer, OptionsLayer) {
     }
 
     void onModMenu(CCObject*) {
-        ModMenuPopup::create()->show();
+        toggleModMenu();
     }
 };
 
@@ -205,7 +237,7 @@ class $modify(ConceptPauseLayer, PauseLayer) {
     }
 
     void onModMenu(CCObject*) {
-        ModMenuPopup::create()->show();
+        toggleModMenu();
     }
 };
 

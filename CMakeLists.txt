@@ -5,11 +5,15 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 
 project(Update23Concept VERSION 1.0.0)
 
-add_library(${PROJECT_NAME} SHARED src/main.cpp)
+add_library(${PROJECT_NAME} SHARED src/main.cpp src/gui.cpp)
 
 if (NOT DEFINED ENV{GEODE_SDK})
     message(FATAL_ERROR "Unable to find Geode SDK! Please define GEODE_SDK")
 endif()
 
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
+set(IMGUI_VERSION "v1.92.3")
+CPMAddPackage("gh:matcool/gd-imgui-cocos#934958c68b1f050a8976d893584fa71368c1df1f")
+target_link_libraries(${PROJECT_NAME} imgui-cocos)
+
 setup_geode_mod(${PROJECT_NAME})
