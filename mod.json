@@ -1,0 +1,14 @@
+{
+  "geode": "6.2.0",
+  "gd": { "win": "2.2081" },
+  "id": "orbrop.update23-concept",
+  "name": "2.3 Concept",
+  "version": "v1.0.0",
+  "developer": "OrbRop",
+  "description": "Fan-made 2.3 concept: news popup, precise percentage and an editor counter. Not an official update.",
+  "dependencies": { "geode.node-ids": ">=v1.23.3" },
+  "settings": {
+    "precise-percent": { "type": "bool", "name": "Precise percentage", "description": "Show 2 decimals while playing", "default": true },
+    "editor-counter": { "type": "bool", "name": "Editor counter", "description": "Show object and selection count", "default": true }
+  }
+}
