@@ -1,6 +1,5 @@
 #include <Geode/Geode.hpp>
 #include <Geode/loader/SettingV3.hpp>
-#include <Geode/utils/string.hpp>
 #include <imgui-cocos.hpp>
 #include <filesystem>
 #include <string>
@@ -23,7 +22,10 @@ void toggleModMenu() {
 }
 
 static void setupStyle() {
-    static std::string ini = geode::utils::string::pathToString(Mod::get()->getSaveDir() / "windows.ini");
+    static std::string ini = [] {
+        auto u8 = (Mod::get()->getSaveDir() / "windows.ini").u8string();
+        return std::string(u8.begin(), u8.end());
+    }();
     auto& io = ImGui::GetIO();
     io.IniFilename = ini.c_str();
 
