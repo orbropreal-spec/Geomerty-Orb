@@ -7,7 +7,7 @@
 using namespace geode::prelude;
 
 // GD fonts have no Cyrillic, so all in-game text is English.
-class NewsPopup : public Popup {
+class ConceptNewsPopup : public Popup {
 protected:
     bool init() {
         if (!Popup::init(360.f, 240.f)) return false;
@@ -27,8 +27,8 @@ protected:
     }
 
 public:
-    static NewsPopup* create() {
-        auto ret = new NewsPopup();
+    static ConceptNewsPopup* create() {
+        auto ret = new ConceptNewsPopup();
         if (ret->init()) {
             ret->autorelease();
             return ret;
@@ -55,7 +55,7 @@ class $modify(ConceptMenuLayer, MenuLayer) {
     }
 
     void onNews(CCObject*) {
-        NewsPopup::create()->show();
+        ConceptNewsPopup::create()->show();
     }
 };
 
@@ -64,8 +64,8 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         CCLabelBMFont* m_percent = nullptr;
     };
 
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
 
         if (!Mod::get()->getSettingValue<bool>("precise-percent") || level->isPlatformer())
             return true;
