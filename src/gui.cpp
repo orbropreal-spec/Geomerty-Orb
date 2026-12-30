@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/loader/SettingV3.hpp>
+#include <Geode/utils/string.hpp>
 #include <imgui-cocos.hpp>
 #include <filesystem>
 #include <string>
