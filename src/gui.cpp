@@ -43,8 +43,11 @@ static void setupStyle() {
 }
 
 static void drawColumn(int column) {
-    ImGui::SetNextWindowPos({ 10.f + column * 235.f, 10.f }, ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize({ 225.f, 0.f }, ImGuiCond_FirstUseEver);
+    int perRow = std::max(1, static_cast<int>(ImGui::GetIO().DisplaySize.x / 250.f));
+    ImGui::SetNextWindowPos(
+        { 10.f + (column % perRow) * 250.f, 10.f + (column / perRow) * 290.f }, ImGuiCond_FirstUseEver
+    );
+    ImGui::SetNextWindowSize({ 240.f, 0.f }, ImGuiCond_FirstUseEver);
     ImGui::Begin(COLUMNS[column], nullptr, ImGuiWindowFlags_AlwaysAutoResize);
 
     for (auto const& f : FEATURES) {

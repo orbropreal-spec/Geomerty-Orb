@@ -9,10 +9,13 @@ struct Feature {
     bool def;
 };
 
-inline constexpr char const* COLUMNS[] = { "Игра", "Визуал", "Информация", "Редактор" };
+inline constexpr char const* COLUMNS[] = { "Игра", "Визуал", "Информация", "Редактор", "Эффекты" };
 
 inline constexpr Feature FEATURES[] = {
     { 0, "noclip", "Noclip (практика)", false },
+    { 0, "inf-jump", "Бесконечный прыжок (практика)", false },
+    { 0, "hitboxes", "Хитбоксы (практика)", false },
+    { 0, "confirm-exit", "Подтверждать выход", false },
     { 1, "no-shader", "Без шейдеров", false },
     { 1, "no-shake", "Без тряски экрана", false },
     { 1, "no-death", "Без эффекта смерти", false },
@@ -24,6 +27,12 @@ inline constexpr Feature FEATURES[] = {
     { 2, "attempts", "Попытки за сессию", false },
     { 2, "rainbow", "Радужный HUD", false },
     { 3, "counter", "Счётчик объектов", true },
+    { 4, "no-trail", "Без следа", false },
+    { 4, "no-mirror", "Без анимации зеркала", false },
+    { 4, "no-spawn", "Без эффекта появления", false },
+    { 4, "no-spider", "Без эффекта паука", false },
+    { 4, "no-lightning", "Без молний", false },
+    { 4, "no-newbest", "Без окна New Best", false },
 };
 
 inline bool enabled(char const* key) {

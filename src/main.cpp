@@ -76,6 +76,8 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         float m_frame = 0.f;
         float m_time = 0.f;
         bool m_savedLdm = false;
+        bool m_hitboxes = false;
+        bool m_trailHidden = false;
     };
 
     bool init(GJGameLevel* level, bool dontCreateObjects) {
@@ -117,10 +119,46 @@ class $modify(ConceptPlayLayer, PlayLayer) {
         PlayLayer::destroyPlayer(player, object);
     }
 
+    void applyHitboxes() {
+        bool on = m_isPracticeMode && enabled("hitboxes");
+        if (on) {
+            m_isDebugDrawEnabled = true;
+            this->updateDebugDraw();
+            if (m_debugDrawNode) m_debugDrawNode->setVisible(true);
+        }
+        else if (m_fields->m_hitboxes) {
+            m_isDebugDrawEnabled = false;
+            if (m_debugDrawNode) {
+                m_debugDrawNode->clear();
+                m_debugDrawNode->setVisible(false);
+            }
+        }
+        m_fields->m_hitboxes = on;
+    }
+
+    void applyTrail() {
+        bool hide = enabled("no-trail");
+        if (!hide && !m_fields->m_trailHidden) return;
+        for (auto player : { m_player1, m_player2 }) {
+            if (!player) continue;
+            if (player->m_regularTrail) player->m_regularTrail->setVisible(!hide);
+            if (player->m_waveTrail) player->m_waveTrail->setVisible(!hide);
+        }
+        m_fields->m_trailHidden = hide;
+    }
+
+    void showNewBest(bool newReward, int orbs, int diamonds, bool demonKey, bool noRetry, bool noTitle) {
+        if (enabled("no-newbest")) return;
+        PlayLayer::showNewBest(newReward, orbs, diamonds, demonKey, noRetry, noTitle);
+    }
+
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
 
         if (m_attemptLabel) m_attemptLabel->setVisible(!enabled("no-attempt"));
+
+        this->applyHitboxes();
+        this->applyTrail();
 
         auto hud = m_fields->m_hud;
         if (!hud) return;
@@ -190,7 +228,41 @@ class $modify(ConceptScheduler, CCScheduler) {
     }
 };
 
+class $modify(ConceptEffects, GJBaseGameLayer) {
+    void toggleFlipped(bool flip, bool noEffects) {
+        GJBaseGameLayer::toggleFlipped(flip, noEffects || enabled("no-mirror"));
+    }
+
+    void lightningFlash(
+        CCPoint from, CCPoint to, ccColor3B color, float lineWidth,
+        float duration, int displacement, bool flash, float opacity
+    ) {
+        if (enabled("no-lightning")) return;
+        GJBaseGameLayer::lightningFlash(from, to, color, lineWidth, duration, displacement, flash, opacity);
+    }
+};
+
 class $modify(ConceptPlayer, PlayerObject) {
+    bool pushButton(PlayerButton button) {
+        // practice only
+        auto play = PlayLayer::get();
+        if (play && play->m_isPracticeMode && button == PlayerButton::Jump &&
+            (this == play->m_player1 || this == play->m_player2) && enabled("inf-jump")) {
+            m_isOnGround = true;
+        }
+        return PlayerObject::pushButton(button);
+    }
+
+    void playSpawnEffect() {
+        if (enabled("no-spawn")) return;
+        PlayerObject::playSpawnEffect();
+    }
+
+    void playSpiderDashEffect(CCPoint from, CCPoint to) {
+        if (enabled("no-spider")) return;
+        PlayerObject::playSpiderDashEffect(from, to);
+    }
+
     void playDeathEffect() {
         if (enabled("no-death")) return;
         PlayerObject::playDeathEffect();
@@ -222,6 +294,15 @@ class $modify(ConceptOptionsLayer, OptionsLayer) {
 };
 
 class $modify(ConceptPauseLayer, PauseLayer) {
+    void onQuit(CCObject* sender) {
+        if (!enabled("confirm-exit")) return PauseLayer::onQuit(sender);
+
+        Ref<ConceptPauseLayer> self = this;
+        createQuickPopup("Exit", "Leave this level?", "Cancel", "Exit", [self](auto, bool yes) {
+            if (yes) self->PauseLayer::onQuit(nullptr);
+        });
+    }
+
     void customSetup() {
         PauseLayer::customSetup();
 
