@@ -1,5 +1,7 @@
 name: Build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -12,3 +14,13 @@ jobs:
         with:
           name: geode-mod
           path: build/**/*.geode
+      - name: Save the .geode into the branch
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "$(find build -name '*.geode' | head -1)" dist/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist
+          git diff --cached --quiet || git commit -m "Add built .geode [skip ci]"
+          git push
